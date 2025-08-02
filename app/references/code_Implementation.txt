@@ -1,0 +1,222 @@
+🗂 MVC Folder Structure
+bash
+Copy
+Edit
+/mvc-auth/
+│
+├── /app/
+│   ├── /controllers/
+│   │   └── AuthController.php
+│   ├── /models/
+│   │   └── User.php
+│   ├── /views/
+│   │   ├── auth/
+│   │   │   ├── login.php
+│   │   │   └── register.php
+│   └── /core/
+│       ├── App.php
+│       ├── Controller.php
+│       └── Database.php
+│
+├── /public/
+│   ├── index.php
+│   └── .htaccess
+1️⃣ Database.php – Core
+php
+Copy
+Edit
+<?php
+// app/core/Database.php
+
+class Database {
+    private static $conn;
+
+    public static function connect() {
+        if (!self::$conn) {
+            self::$conn = new PDO("mysql:host=localhost;dbname=mvc_auth", "root", "");
+            self::$conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        }
+        return self::$conn;
+    }
+}
+2️⃣ Controller.php – Base Controller
+php
+Copy
+Edit
+<?php
+// app/core/Controller.php
+
+class Controller {
+    protected function view($view, $data = []) {
+        extract($data);
+        require_once "../app/views/$view.php";
+    }
+
+    protected function model($model) {
+        require_once "../app/models/$model.php";
+        return new $model();
+    }
+}
+3️⃣ App.php – Front Controller Logic
+php
+Copy
+Edit
+<?php
+// app/core/App.php
+
+class App {
+    protected $controller = 'AuthController';
+    protected $method = 'index';
+    protected $params = [];
+
+    public function __construct() {
+        $url = $this->parseUrl();
+
+        if (file_exists('../app/controllers/' . $url[0] . '.php')) {
+            $this->controller = $url[0];
+            unset($url[0]);
+        }
+
+        require_once '../app/controllers/' . $this->controller . '.php';
+        $this->controller = new $this->controller;
+
+        if (isset($url[1]) && method_exists($this->controller, $url[1])) {
+            $this->method = $url[1];
+            unset($url[1]);
+        }
+
+        $this->params = $url ? array_values($url) : [];
+        call_user_func_array([$this->controller, $this->method], $this->params);
+    }
+
+    private function parseUrl() {
+        if (isset($_GET['url'])) {
+            return explode('/', filter_var(rtrim($_GET['url'], '/'), FILTER_SANITIZE_URL));
+        }
+        return [];
+    }
+}
+4️⃣ User.php – Model
+php
+Copy
+Edit
+<?php
+// app/models/User.php
+require_once "../app/core/Database.php";
+
+class User {
+    private $db;
+
+    public function __construct() {
+        $this->db = Database::connect();
+    }
+
+    public function register($name, $email, $password) {
+        $stmt = $this->db->prepare("INSERT INTO users (name, email, password) VALUES (?, ?, ?)");
+        return $stmt->execute([$name, $email, password_hash($password, PASSWORD_BCRYPT)]);
+    }
+
+    public function find($email) {
+        $stmt = $this->db->prepare("SELECT * FROM users WHERE email = ?");
+        $stmt->execute([$email]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+}
+5️⃣ AuthController.php – Controller
+php
+Copy
+Edit
+<?php
+// app/controllers/AuthController.php
+require_once "../app/core/Controller.php";
+
+class AuthController extends Controller {
+    public function index() {
+        $this->view("auth/login");
+    }
+
+    public function login() {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $userModel = $this->model('User');
+            $user = $userModel->find($_POST['email']);
+
+            if ($user && password_verify($_POST['password'], $user['password'])) {
+                session_start();
+                $_SESSION['user'] = $user;
+                echo "Welcome " . htmlspecialchars($user['name']);
+            } else {
+                echo "Invalid credentials.";
+            }
+        } else {
+            $this->view("auth/login");
+        }
+    }
+
+    public function register() {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $userModel = $this->model('User');
+            if ($userModel->register($_POST['name'], $_POST['email'], $_POST['password'])) {
+                echo "Registered successfully. <a href='/public/?url=AuthController/login'>Login</a>";
+            } else {
+                echo "Registration failed.";
+            }
+        } else {
+            $this->view("auth/register");
+        }
+    }
+}
+6️⃣ Views
+login.php
+php
+Copy
+Edit
+<!-- app/views/auth/login.php -->
+<h2>Login</h2>
+<form method="POST" action="/public/?url=AuthController/login">
+    <input type="email" name="email" placeholder="Email" required><br>
+    <input type="password" name="password" placeholder="Password" required><br>
+    <button type="submit">Login</button>
+</form>
+<a href="/public/?url=AuthController/register">Register</a>
+register.php
+php
+Copy
+Edit
+<!-- app/views/auth/register.php -->
+<h2>Register</h2>
+<form method="POST" action="/public/?url=AuthController/register">
+    <input type="text" name="name" placeholder="Name" required><br>
+    <input type="email" name="email" placeholder="Email" required><br>
+    <input type="password" name="password" placeholder="Password" required><br>
+    <button type="submit">Register</button>
+</form>
+<a href="/public/?url=AuthController/login">Login</a>
+7️⃣ index.php – Entry Point
+php
+Copy
+Edit
+<?php
+// public/index.php
+
+require_once "../app/core/App.php";
+require_once "../app/core/Controller.php";
+
+$app = new App();
+8️⃣ .htaccess
+apacheconf
+Copy
+Edit
+# public/.htaccess
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
+✅ Now you can access:
+/public/?url=AuthController/register
+
+/public/?url=AuthController/login
+
+Or cleaner with .htaccess if hosted correctly:
+
+/register
+
+/login

@@ -1,0 +1,70 @@
+🗂 Folder & File Breakdown
+/app/
+This is your application folder — it contains all the code that runs the app using the MVC pattern.
+
+/app/models/
+📂 What:
+Holds the Model classes — these represent your data and business logic.
+
+🧠 Example:
+
+User.php
+Contains functions for user registration, login, and database access.
+
+/app/views/
+📂 What:
+Holds the View files — plain PHP/HTML files used to render the UI.
+
+🎨 Example:
+
+auth/login.php – The login form
+
+auth/register.php – The registration form
+
+✅ Views do not contain PHP logic (like database or session handling).
+
+/app/controllers/
+📂 What:
+Holds the Controller classes — these handle requests, interact with models, and load views.
+
+🧭 Example:
+
+AuthController.php
+Handles login and registration logic (e.g., form submission).
+
+/app/core/
+📂 What:
+Holds core components needed by the MVC system (your framework’s backbone).
+
+🛠 Files:
+
+App.php – Parses the URL and calls the appropriate controller/method
+
+Controller.php – A base class to help controllers load views/models
+
+Database.php – Manages the PDO database connection
+
+/public/
+📂 What:
+This is the public entry point for the application (what the browser accesses).
+
+🚪 Files:
+
+index.php – The only file that should be accessed directly. It loads the App class to run the app.
+
+.htaccess – Routes all URLs through index.php for clean URLs (like /login, /register)
+
+Only this folder should be publicly accessible on a server (everything else stays hidden).
+
+.htaccess
+📁 What:
+Apache config file for URL rewriting. Makes /login work like ?url=AuthController/login.
+
+Summary Table
+Folder/File	Role
+/models/	Data handling and database logic
+/views/	Front-end (HTML forms/pages)
+/controllers/	Request handling and app logic
+/core/	MVC engine: routing, controller base
+/public/index.php	Entry point of the application
+/public/.htaccess	URL rewriting (optional clean URLs)
